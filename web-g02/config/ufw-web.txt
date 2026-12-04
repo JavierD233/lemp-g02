@@ -1,0 +1,18 @@
+# Reglas de UFW en web-g02 (172.17.138.154) - requisito S2
+# Politica: todo lo entrante se niega; solo se abre lo necesario.
+
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow from 172.17.138.0/24 to any port 22 proto tcp
+sudo ufw allow 80/tcp
+sudo ufw enable
+
+# Resultado esperado de: sudo ufw status verbose
+# Status: active
+# Default: deny (incoming), allow (outgoing), disabled (routed)
+#
+# To                         Action      From
+# --                         ------      ----
+# 22/tcp                     ALLOW IN    172.17.138.0/24
+# 80/tcp                     ALLOW IN    Anywhere
+# 80/tcp (v6)                ALLOW IN    Anywhere (v6)

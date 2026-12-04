@@ -1,0 +1,17 @@
+# Reglas de UFW en db-g02 (172.17.138.138) - requisito S2
+# Politica: todo lo entrante se niega; solo se abre lo necesario.
+
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow from 172.17.138.0/24 to any port 22 proto tcp
+sudo ufw allow from 172.17.138.154 to any port 3306 proto tcp
+sudo ufw enable
+
+# Resultado esperado de: sudo ufw status verbose
+# Status: active
+# Default: deny (incoming), allow (outgoing), disabled (routed)
+#
+# To                         Action      From
+# --                         ------      ----
+# 22/tcp                     ALLOW IN    172.17.138.0/24
+# 3306/tcp                   ALLOW IN    172.17.138.154
