@@ -138,3 +138,90 @@ EXIT;
 ## Fases 3, 4 y 5. Servidor web, sitio y phpMyAdmin
 
 No aplican en db-g02: se ejecutan en web-g02 (ver `web-g02/comandos.md`).
+
+---
+
+## Fase 6. Seguridad (S1 a S5)
+
+### S1. SSH sin root
+
+Comprueba que el ingreso de root por SSH está desactivado (debe devolver `permitrootlogin no`).
+```bash
+sudo sshd -T | grep permitrootlogin
+```
+
+### S2. Firewall UFW
+
+Niega todo el tráfico entrante y permite el saliente.
+```bash
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+```
+
+Permite SSH solo desde la red interna.
+```bash
+sudo ufw allow from 172.17.138.0/24 to any port 22 proto tcp
+```
+
+Permite el puerto 3306 solo desde web-g02.
+```bash
+sudo ufw allow from 172.17.138.154 to any port 3306 proto tcp
+```
+
+Activa UFW y muestra las reglas.
+```bash
+sudo ufw enable
+sudo ufw status verbose
+```
+
+Comprueba que UFW arranca solo al iniciar el sistema.
+```bash
+sudo systemctl is-enabled ufw
+```
+
+### S3. MariaDB escucha solo en la IP de db-g02
+
+Debe mostrar `172.17.138.138:3306`.
+```bash
+sudo ss -tlnp | grep 3306
+```
+
+### S4 y S5. Usuarios de MariaDB
+
+Comprueba que no hay usuarios anónimos ni root remoto, y los permisos de cada usuario.
+```bash
+sudo mariadb -e "SELECT user, host FROM mysql.user;"
+sudo mariadb -e "SHOW GRANTS FOR 'app_g02'@'172.17.138.154';"
+sudo mariadb -e "SHOW GRANTS FOR 'admin_g02'@'172.17.138.154';"
+```
+
+Comprueba que la base test ya no existe.
+```bash
+sudo mariadb -e "SHOW DATABASES;"
+```
+
+---
+
+## Fase 7. Pruebas y reinicio
+
+Comprueba que MariaDB y UFW están habilitados al arranque.
+```bash
+systemctl is-enabled mariadb ufw
+```
+
+Comprueba que en db-g02 no hay Nginx ni PHP instalados.
+```bash
+dpkg -l | grep -E 'nginx|php'
+```
+
+Reinicia el servidor (primero db-g02, luego web-g02) para comprobar que todo arranca solo.
+```bash
+sudo reboot
+```
+
+Después del reinicio, comprueba el tiempo encendido, el estado de MariaDB y el puerto.
+```bash
+uptime
+systemctl status mariadb --no-pager
+sudo ss -tlnp | grep 3306
+```

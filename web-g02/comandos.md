@@ -489,3 +489,166 @@ Revisa permisos y contenido del archivo de credenciales.
 sudo ls -l /etc/lemp-g02/db.php
 sudo nano /etc/lemp-g02/db.php
 ```
+
+---
+
+## Fase 6. Seguridad (S1 a S8)
+
+### S1. SSH sin root
+
+Comprueba que el ingreso de root por SSH está desactivado (debe devolver `permitrootlogin no`).
+```bash
+sudo sshd -T | grep permitrootlogin
+```
+
+### S2. Firewall UFW
+
+Niega todo el tráfico entrante y permite el saliente.
+```bash
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+```
+
+Permite SSH solo desde la red interna.
+```bash
+sudo ufw allow from 172.17.138.0/24 to any port 22 proto tcp
+```
+
+Permite HTTP para los clientes del sitio.
+```bash
+sudo ufw allow 80/tcp
+```
+
+Activa UFW y muestra las reglas.
+```bash
+sudo ufw enable
+sudo ufw status verbose
+```
+
+Comprueba que UFW arranca solo al iniciar el sistema.
+```bash
+sudo systemctl is-enabled ufw
+```
+
+### S6. Credenciales fuera de public
+
+Comprueba propietario root, grupo www-data y permisos 640.
+```bash
+sudo ls -l /etc/lemp-g02/db.php
+```
+
+### S7. Nginx y PHP sin información sensible
+
+Aplica `expose_php = Off` y `display_errors = Off` en el php.ini de FPM y de CLI.
+```bash
+for f in /etc/php/8.5/fpm/php.ini /etc/php/8.5/cli/php.ini; do
+  sudo sed -i 's/^;*[[:space:]]*expose_php[[:space:]]*=.*/expose_php = Off/' $f
+  sudo sed -i 's/^;*[[:space:]]*display_errors[[:space:]]*=.*/display_errors = Off/' $f
+done
+```
+
+Reinicia PHP-FPM y recarga Nginx para aplicar los cambios.
+```bash
+sudo systemctl restart php8.5-fpm
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Comprueba que la cabecera no muestra la versión de Nginx.
+```bash
+curl -sI http://lemp-g02.internal | head
+```
+
+Comprueba los valores de PHP.
+```bash
+php -i | grep -E 'expose_php|display_errors'
+```
+
+Comprueba que los archivos ocultos se bloquean (403 o 404).
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' http://lemp-g02.internal/.env
+```
+
+Comprueba que info.php no existe.
+```bash
+sudo ls /var/www/lemp-g02/public/
+```
+
+### S8. phpMyAdmin solo con admin_g02
+
+Desde el navegador del cliente, en `http://lemp-g02.internal/phpmyadmin`: el ingreso con `admin_g02` funciona; con `root` o sin contraseña es rechazado (AllowRoot y AllowNoPassword en false en `config/lemp-g02.php`).
+
+---
+
+## Fase 7. Pruebas y reinicio
+
+### 7.1 Pruebas de conectividad con db-g02
+
+Comprueba la conectividad con db-g02.
+```bash
+ping -c 4 172.17.138.138
+```
+
+Prueba que el puerto 3306 de db-g02 está abierto desde web-g02 (sin instalar nada).
+```bash
+timeout 3 bash -c '</dev/tcp/172.17.138.138/3306' && echo "ABIERTO" || echo "CERRADO"
+```
+
+Misma prueba del puerto 3306 con netcat.
+```bash
+nc -vz -w 3 172.17.138.138 3306
+```
+
+### 7.2 Pruebas del sitio
+
+Detalle con id no numérico: debe responder 400.
+```bash
+curl -i "http://lemp-g02.internal/detalle.php?id=abc"
+```
+
+Detalle con id inexistente: debe responder 404.
+```bash
+curl -i "http://lemp-g02.internal/detalle.php?id=9999"
+```
+
+Muestra las cabeceras del sitio (sin versión de Nginx).
+```bash
+curl -sI http://lemp-g02.internal
+```
+
+### 7.3 Prueba de reinicio
+
+Reinicia el servidor para comprobar que todo arranca solo.
+```bash
+sudo reboot
+```
+
+Después del reinicio, comprueba que Nginx y PHP-FPM arrancaron solos.
+```bash
+sudo systemctl status nginx
+sudo systemctl status php8.5-fpm
+```
+
+Comprueba que los servicios están habilitados al arranque.
+```bash
+systemctl is-enabled nginx php8.5-fpm ufw
+```
+
+### 7.4 Ajuste final del diseño del sitio
+
+Revisa el contenido del directorio público.
+```bash
+sudo ls -la /var/www/lemp-g02/public/
+```
+
+Edita index.php y detalle.php con el diseño final (código en `sitio/`), valida y recarga Nginx.
+```bash
+sudo nano /var/www/lemp-g02/public/index.php
+sudo nano /var/www/lemp-g02/public/detalle.php
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Comprueba que Nginx sigue activo.
+```bash
+sudo systemctl status nginx
+```
