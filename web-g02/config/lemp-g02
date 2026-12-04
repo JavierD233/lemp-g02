@@ -1,0 +1,37 @@
+server {
+    listen 80;
+    server_name lemp-g02.internal;
+    root /var/www/lemp-g02/public;
+    index index.php index.html;
+
+    server_tokens off;
+
+    access_log /var/log/nginx/access_lemp-g02.log;
+    error_log /var/log/nginx/error_lemp-g02.log;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/run/php/php8.5-fpm.sock;
+    }
+
+    location ^~ /phpmyadmin {
+        allow 172.17.138.0/24;
+        deny all;
+        index index.php;
+        try_files $uri $uri/ =404;
+
+        location ~ \.php$ {
+            include snippets/fastcgi-php.conf;
+            fastcgi_pass unix:/run/php/php8.5-fpm.sock;
+        }
+    }
+
+    # Bloqueo de archivos ocultos (S7)
+    location ~ /\. {
+        deny all;
+    }
+}

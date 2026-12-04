@@ -1,0 +1,12 @@
+<?php
+// Modelo de /etc/lemp-g02/db.php (fuera del directorio publico).
+// Propietario root, grupo www-data, permisos 640.
+// La contrasena real de app_g02 se reemplazo por <CLAVE>.
+return [
+    'host'    => '172.17.138.138',
+    'port'    => 3306,
+    'dbname'  => 'lemp_g02',
+    'user'    => 'app_g02',
+    'pass'    => '<CLAVE>',
+    'charset' => 'utf8mb4',
+];

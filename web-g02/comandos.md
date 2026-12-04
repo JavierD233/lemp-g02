@@ -151,3 +151,231 @@ Comprueba la conectividad con el servidor de base de datos (db-g02).
 ```bash
 ping -c 4 172.17.138.138
 ```
+
+---
+
+## Fase 2. Servidor de base de datos
+
+No aplica en web-g02: MariaDB se instala solo en db-g02 (ver `db-g02/comandos.md`).
+
+---
+
+## Fase 3. Servidor web
+
+### 3.1 Instalar Nginx, PHP-FPM y php-mysql
+
+Instala Nginx, PHP-FPM y el conector de PHP para MySQL/MariaDB.
+```bash
+sudo apt install -y nginx php-fpm php-mysql
+```
+
+Habilita Nginx para que arranque al iniciar el sistema y revisa su estado.
+```bash
+sudo systemctl enable nginx
+sudo systemctl status nginx
+```
+
+Muestra la versión de PHP instalada (8.5).
+```bash
+php -v
+```
+
+Muestra el socket real de PHP-FPM (php8.5-fpm.sock), que se usa en fastcgi_pass.
+```bash
+ls /run/php/
+```
+
+Muestra la versión de Nginx.
+```bash
+nginx -v
+```
+
+Cuenta los paquetes de Apache instalados (debe ser 0).
+```bash
+dpkg -l | grep -c apache2
+```
+
+Habilita PHP-FPM al arranque y revisa su estado.
+```bash
+sudo systemctl enable php8.5-fpm
+sudo systemctl status php8.5-fpm
+```
+
+### 3.2 Estructura del sitio
+
+Crea el directorio público del sitio.
+```bash
+sudo mkdir -p /var/www/lemp-g02/public
+```
+
+Asigna propietario root y grupo www-data (Nginx/PHP leen por grupo).
+```bash
+sudo chown -R root:www-data /var/www/lemp-g02
+```
+
+Deja permisos 750: el grupo www-data lee, otros usuarios no tienen acceso.
+```bash
+sudo chmod -R 750 /var/www/lemp-g02
+```
+
+Comprueba propietario y permisos del directorio.
+```bash
+ls -ld /var/www/lemp-g02
+```
+
+### 3.3 Sitio de Nginx lemp-g02
+
+Desactiva el sitio default de Nginx.
+```bash
+sudo rm /etc/nginx/sites-enabled/default
+```
+
+Crea el sitio lemp-g02 (contenido en `config/lemp-g02`).
+```bash
+sudo nano /etc/nginx/sites-available/lemp-g02
+```
+
+Activa el sitio con un enlace simbólico en sites-enabled.
+```bash
+sudo ln -s /etc/nginx/sites-available/lemp-g02 /etc/nginx/sites-enabled/lemp-g02
+```
+
+Valida la configuración de Nginx y, si es correcta, la recarga.
+```bash
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Comprueba que en sites-enabled solo está lemp-g02.
+```bash
+ls -l /etc/nginx/sites-enabled/
+```
+
+### 3.4 Resolución del nombre lemp-g02.internal
+
+Agrega el nombre del sitio apuntando a la IP de web-g02 (para usar curl localmente).
+```bash
+echo "172.17.138.154 lemp-g02.internal" | sudo tee -a /etc/hosts
+```
+
+Comprueba el contenido de /etc/hosts.
+```bash
+cat /etc/hosts
+```
+
+### 3.5 Prueba de PHP con info.php temporal
+
+Crea un info.php temporal para comprobar que Nginx ejecuta PHP.
+```bash
+echo '<?php phpinfo();' | sudo tee /var/www/lemp-g02/public/info.php
+```
+
+Comprueba que el archivo se creó.
+```bash
+sudo ls -l /var/www/lemp-g02/public/
+```
+
+Ajusta el sitio de Nginx, valida y recarga.
+```bash
+sudo nano /etc/nginx/sites-available/lemp-g02
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Revisa el estado de PHP-FPM y el log de errores del sitio.
+```bash
+sudo systemctl status php8.5-fpm
+sudo tail -n 30 /var/log/nginx/error_lemp-g02.log
+```
+
+Lista el contenido del directorio público con permisos.
+```bash
+sudo ls -la /var/www/lemp-g02/public/
+```
+
+Crea un index.php de prueba.
+```bash
+echo '<?php echo "Servidor LEMP funcionando correctamente"; ?>' | sudo tee /var/www/lemp-g02/public/index.php
+```
+
+Restablece propietario y permisos del sitio.
+```bash
+sudo chown -R root:www-data /var/www/lemp-g02
+sudo chmod -R 750 /var/www/lemp-g02
+```
+
+Valida y recarga Nginx.
+```bash
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Elimina info.php al terminar la prueba (requisito S7) y comprueba que ya no existe.
+```bash
+sudo rm /var/www/lemp-g02/public/info.php
+sudo ls /var/www/lemp-g02/public/
+```
+
+---
+
+## Fase 4. Sitio dinámico
+
+### 4.1 Credenciales fuera del directorio público (S6)
+
+Crea el directorio de configuración del sitio fuera de public.
+```bash
+sudo mkdir -p /etc/lemp-g02
+```
+
+Crea el archivo de credenciales de app_g02 (modelo en `config/db.php.modelo`).
+```bash
+sudo nano /etc/lemp-g02/db.php
+```
+
+Asigna propietario root y grupo www-data al directorio y al archivo.
+```bash
+sudo chown root:www-data /etc/lemp-g02
+sudo chown root:www-data /etc/lemp-g02/db.php
+```
+
+Permisos 750 al directorio y 640 al archivo: solo root escribe y www-data lee.
+```bash
+sudo chmod 750 /etc/lemp-g02
+sudo chmod 640 /etc/lemp-g02/db.php
+```
+
+Comprueba que se ve `-rw-r----- root www-data`.
+```bash
+sudo ls -l /etc/lemp-g02/db.php
+```
+
+### 4.2 Páginas del sitio
+
+Crea la página del listado (código en `sitio/index.php`).
+```bash
+sudo nano /var/www/lemp-g02/public/index.php
+```
+
+Crea la página del detalle (código en `sitio/detalle.php`).
+```bash
+sudo nano /var/www/lemp-g02/public/detalle.php
+```
+
+### 4.3 Permisos y revisión
+
+Propietario root y grupo www-data para todo el sitio.
+```bash
+sudo chown -R root:www-data /var/www/lemp-g02
+```
+
+Directorios con 750 y archivos con 640.
+```bash
+sudo find /var/www/lemp-g02 -type d -exec chmod 750 {} \;
+sudo find /var/www/lemp-g02 -type f -exec chmod 640 {} \;
+```
+
+Revisa el log de errores del sitio para detectar fallos de conexión con la base.
+```bash
+sudo tail -n 30 /var/log/nginx/error_lemp-g02.log
+sudo tail -n 20 /var/log/nginx/error_lemp-g02.log
+```
