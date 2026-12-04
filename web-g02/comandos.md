@@ -379,3 +379,113 @@ Revisa el log de errores del sitio para detectar fallos de conexión con la base
 sudo tail -n 30 /var/log/nginx/error_lemp-g02.log
 sudo tail -n 20 /var/log/nginx/error_lemp-g02.log
 ```
+
+---
+
+## Fase 5. phpMyAdmin
+
+### 5.1 Instalación (después de Nginx)
+
+Simula la instalación para comprobar que no arrastra Apache.
+```bash
+apt install -s phpmyadmin | grep -i apache
+```
+
+Instala phpMyAdmin. En el asistente no se marca ningún servidor web y se responde No a dbconfig-common.
+```bash
+sudo apt install -y phpmyadmin
+```
+
+Comprueba que no quedó instalado apache2 ni lighttpd.
+```bash
+dpkg -l | grep -E 'apache2|lighttpd'
+```
+
+Comprueba las extensiones de PHP que requiere phpMyAdmin.
+```bash
+php -m | grep -E 'mbstring|xml|curl|zip|mysqli'
+```
+
+Instala las extensiones que faltaban y vuelve a comprobar.
+```bash
+sudo apt install -y php-mbstring php-xml php-curl php-zip
+php -m | grep -E 'mbstring|xml|curl|zip|mysqli'
+```
+
+### 5.2 Publicación con enlace simbólico
+
+Publica phpMyAdmin dentro del directorio público del sitio.
+```bash
+sudo ln -s /usr/share/phpmyadmin /var/www/lemp-g02/public/phpmyadmin
+```
+
+Comprueba el enlace simbólico.
+```bash
+sudo ls -l /var/www/lemp-g02/public/
+```
+
+### 5.3 Configuración propia en conf.d
+
+Genera el blowfish_secret de 32 caracteres.
+```bash
+openssl rand -hex 16
+```
+
+Crea la configuración propia de phpMyAdmin (contenido en `config/lemp-g02.php`).
+```bash
+sudo nano /etc/phpmyadmin/conf.d/lemp-g02.php
+```
+
+Propietario root, grupo www-data y permisos 640 (contiene el blowfish_secret).
+```bash
+sudo chown root:www-data /etc/phpmyadmin/conf.d/lemp-g02.php
+sudo chmod 640 /etc/phpmyadmin/conf.d/lemp-g02.php
+```
+
+### 5.4 Bloque /phpmyadmin en Nginx
+
+Agrega el bloque `location ^~ /phpmyadmin` (con allow/deny y su propio manejo de .php), valida y recarga.
+```bash
+sudo nano /etc/nginx/sites-available/lemp-g02
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Revisa el log de acceso del sitio.
+```bash
+sudo tail -n 10 /var/log/nginx/access_lemp-g02.log
+```
+
+Depuración del bloque de phpMyAdmin: se editó el sitio, se revisó el log de errores y la configuración cargada.
+```bash
+sudo nano /etc/nginx/sites-available/lemp-g02
+sudo tail -n 10 /var/log/nginx/error_lemp-g02.log
+sudo nginx -T | grep -n -A 15 -B 5 phpmyadmin
+```
+
+Ciclo de corrección (se repitió varias veces): editar, validar y recargar.
+```bash
+sudo nano /etc/nginx/sites-available/lemp-g02
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Muestra las IP de las interfaces para comprobar la red permitida en allow.
+```bash
+ip addr
+```
+
+Último ajuste del bloque, validación y recarga.
+```bash
+sudo nano /etc/nginx/sites-available/lemp-g02
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+### 5.5 Revisión de db.php
+
+Revisa permisos y contenido del archivo de credenciales.
+```bash
+sudo ls -l /etc/lemp-g02/db.php
+sudo nano /etc/lemp-g02/db.php
+```
